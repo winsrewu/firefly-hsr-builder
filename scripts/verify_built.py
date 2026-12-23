@@ -25,8 +25,8 @@ for fn in ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend','Firefly_HSR_Phy
     ck(me is not None and len(me.vertices)==27505, fn+' vertices !=27505')
     ck(me is not None and len(me.polygons)==36492, fn+' polygons !=36492')
     nt=bpy.data.materials['脸'].node_tree if bpy.data.materials.get('脸') else None
-    ck(nt is not None and len(nt.nodes)==54, fn+' face nodes !=54')
-    ck(nt is not None and len(nt.links)==58, fn+' face links !=58')
+    ck(nt is not None and len(nt.nodes)==56, fn+' face nodes !=56')
+    ck(nt is not None and len(nt.links)==61, fn+' face links !=61')
     ck(nt is not None and 'V32 Key ToLight' not in nt.nodes, fn+' has V32 Key ToLight')
     cc=nt.nodes.get('V28 Clamp Cos') if nt else None
     ck(cc is not None and abs(cc.inputs[1].default_value+1.0)<1e-6, fn+' V28 Clamp Cos Min must be -1 (back hemisphere)')
@@ -105,7 +105,13 @@ for fn in ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend','Firefly_HSR_Phy
         _fm=_fc.mapping; _fmp=_fm.curves[0]; _vals=[_fm.evaluate(_fmp,x) for x in (0.0,0.25,0.5,0.75,1.0)]
         ck(abs(_vals[0])<1e-6 and abs(_vals[-1]-0.9)<1e-4 and all(_vals[i]<=_vals[i+1]+1e-6 for i in range(4)), fn+' Face SDF Angle Curve endpoints/monotonicity wrong '+repr(_vals))
         ck(all(p.handle_type=='AUTO_CLAMPED' for p in _fmp.points), fn+' Face SDF Angle Curve handles not AUTO_CLAMPED')
-        ck(_fc.inputs['Value'].links and _fc.inputs['Value'].links[0].from_node.name=='V28 Face SDF Threshold' and _fc.outputs[0].links and _fc.outputs[0].links[0].to_node.name=='V28 Face SDF Threshold + Offset', fn+' Face SDF Angle Curve not wired between angle and offset')
+        ck(_fc.inputs['Value'].links and _fc.inputs['Value'].links[0].from_node.name=='V28 Face SDF Threshold' and _fc.outputs[0].links and _fc.outputs[0].links[0].to_node.name=='FF Face SDF Curve Blend', fn+' Face SDF Angle Curve not wired to the linear/calibrated blend')
+    _fbl=nt.nodes.get('FF Face SDF Curve Blend'); _fmix=nt.nodes.get('FF_CTRL Face SDF Curve Mix')
+    ck(_fbl is not None and _fbl.bl_idname=='ShaderNodeMix' and _fbl.data_type=='FLOAT' and _fbl.blend_type=='MIX', fn+' Face SDF Curve Blend Mix(FLOAT,MIX) missing')
+    ck(_fmix is not None and _fmix.bl_idname=='ShaderNodeValue' and abs(_fmix.outputs[0].default_value-0.7)<1e-6, fn+' FF_CTRL Face SDF Curve Mix node missing or not 1.0')
+    if _fbl is not None and _fmix is not None and _fc is not None:
+        _fi=next(i for i in _fbl.inputs if i.identifier=='Factor_Float'); _ai=next(i for i in _fbl.inputs if i.identifier=='A_Float'); _bi=next(i for i in _fbl.inputs if i.identifier=='B_Float'); _bo=next(o for o in _fbl.outputs if o.identifier=='Result_Float')
+        ck(bool(_fi.links) and _fi.links[0].from_node==_fmix and bool(_ai.links) and _ai.links[0].from_node.name=='V28 Face SDF Threshold' and bool(_bi.links) and _bi.links[0].from_node==_fc and bool(_bo.links) and _bo.links[0].to_node.name=='V28 Face SDF Threshold + Offset', fn+' Face SDF Curve Mix A=original linear / B=calibrated wiring wrong')
     ck(sc.get('ff_face_threshold_max')=='0.90', fn+' face threshold max flag missing')
     cg=sc.compositing_node_group
     er=cg.nodes.get('FF EyeThrough · Eye Layer') if cg else None
@@ -224,8 +230,12 @@ for fn in ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend','Firefly_HSR_Phy
     _hubo=bpy.data.objects.get('FF_PARAM_HUB')
     ck(_hubo is not None, fn+' FF_PARAM_HUB empty missing')
     _hk=[k for k in (_hubo.keys() if _hubo else []) if k.startswith('FF_CTRL ')]
-    ck(len(_hk)==12, fn+' FF_PARAM_HUB props !=12: '+str(len(_hk)))
+    ck(len(_hk)==13, fn+' FF_PARAM_HUB props !=13: '+str(len(_hk)))
     ck('FF_CTRL Face SDF Angle Offset' in _hk if _hubo is not None else False, fn+' Face SDF Angle Offset control missing')
+    ck('FF_CTRL Face SDF Curve Mix' in _hk, fn+' Face SDF Curve Mix control missing')
+    ck(abs(float(_hubo['FF_CTRL Face SDF Curve Mix'])-0.7)<1e-6, fn+' Face SDF Curve Mix default not 0.7')
+    _mui=_hubo.id_properties_ui('FF_CTRL Face SDF Curve Mix').as_dict() if _hubo and 'FF_CTRL Face SDF Curve Mix' in _hk else {}
+    ck(float(_mui.get('min',-1))<=0.0 and float(_mui.get('max',2))>=1.0, fn+' Face SDF Curve Mix UI range does not cover 0..1')
     ck(not any(k in _hk for k in ['FF_CTRL Light Angle Offset','FF_CTRL Vertical Start','FF_CTRL Vertical End','FF_CTRL Vertical Gain','FF_CTRL Face SDF Threshold From Max','FF_CTRL Face SDF Threshold From Min']), fn+' removed face SDF controls still present')
     ck('FF_CTRL Body Main Shadow Half Width' in _hk, fn+' body main shadow half width control missing')
     ck('FF_CTRL Eye Region Brightness' in _hk, fn+' eye region brightness control missing')

@@ -11,6 +11,10 @@ linearly with light angle.
 Angle x = acos(clamp(dot(HeadForward, normalized light XY)))/pi.
 Threshold y = the Float Curve output, then FF_CTRL Face SDF Angle Offset is added and
 FF_CTRL Face SDF Threshold Max clamps it. x and y are normalized 0..1.
+FF_CTRL Face SDF Curve Mix (0..1, default 0.7) blends the original linear angle (0) with the
+coverage-calibrated FloatCurve (1). Reason for this knob: full calibration can make some
+high-detail SDF areas look over-smooth / more jagged; a partial mix keeps most of the
+coverage-linear motion while retaining some original faster response in those areas.
 """
 import bpy, os, json
 B=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -39,8 +43,19 @@ for fn in FILES:
     set_curve(n,KNOTS)
     for l in list(n.inputs['Value'].links): nt.links.remove(l)
     nt.links.new(th.outputs[0],n.inputs['Value'])
+    ctl=nt.nodes.get('FF_CTRL Face SDF Curve Mix')
+    if ctl is None:
+        # Default 0.7: full coverage-linear calibration looks over-smooth in the noisy SDF areas; keep some original motion.
+        ctl=nt.nodes.new('ShaderNodeValue'); ctl.name='FF_CTRL Face SDF Curve Mix'; ctl.label='FF_CTRL / Face SDF Curve Mix (0=linear,1=calibrated)'; ctl.outputs[0].default_value=0.7
+    mx=nt.nodes.get('FF Face SDF Curve Blend')
+    if mx is None:
+        mx=nt.nodes.new('ShaderNodeMix'); mx.name='FF Face SDF Curve Blend'; mx.label='Face SDF angle: linear <-> calibrated (Curve Mix)'; mx.data_type='FLOAT'; mx.blend_type='MIX'
+    _fi=next(i for i in mx.inputs if i.identifier=='Factor_Float'); _ai=next(i for i in mx.inputs if i.identifier=='A_Float'); _bi=next(i for i in mx.inputs if i.identifier=='B_Float'); _bo=next(o for o in mx.outputs if o.identifier=='Result_Float')
+    for _s in (_fi,_ai,_bi):
+        for l in list(_s.links): nt.links.remove(l)
+    nt.links.new(ctl.outputs[0],_fi); nt.links.new(th.outputs[0],_ai); nt.links.new(n.outputs[0],_bi)
     for l in list(off.inputs[0].links): nt.links.remove(l)
-    nt.links.new(n.outputs[0],off.inputs[0])
+    nt.links.new(_bo,off.inputs[0])
     sc=bpy.context.scene; sc['ff_face_sdf_angle_curve']='49-knot monotone cubic Hermite Float Curve; x=acos/pi, y=threshold; fitted to inverse shadow-coverage CDF of FF_HSR_FaceMap_W168_SDF_RG alpha'
     print('SDF_ANGLE_CURVE_APPLIED',fn,'knots',len(n.mapping.curves[0].points),'nodes',len(nt.nodes),'links',len(nt.links))
     bpy.ops.wm.save_as_mainfile(filepath=P,compress=True)

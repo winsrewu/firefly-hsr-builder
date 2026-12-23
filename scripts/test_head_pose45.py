@@ -40,7 +40,8 @@ if wl is not None:
         xy=Vector((Vector(wl).x,Vector(wl).y,0)); hh=Vector((h[0],h[1],0));
         cs=max(-1.0,min(1.0,xy.dot(hh)/(xy.length*hh.length))); ac=math.acos(cs)/3.14159265
         _fc=nt.nodes.get('FF Face SDF Angle Curve')
-        if _fc is not None: ac=float(_fc.mapping.evaluate(_fc.mapping.curves[0],ac))
+        _mix=float(hub['FF_CTRL Face SDF Curve Mix']) if hub is not None else 1.0
+        if _fc is not None: ac=ac*(1.0-_mix)+_mix*float(_fc.mapping.evaluate(_fc.mapping.curves[0],ac))
         raw=ac+float(hub['FF_CTRL Face SDF Angle Offset'])
         return max(0.0,min(float(hub['FF_CTRL Face SDF Threshold Max']),raw))
     t0=_th(hf0); t1=_th(hv); ck(abs(t1-t0)>0.15,'head45 face SDF threshold does not respond: %.4f -> %.4f'%(t0,t1)); REP['sdf_threshold']=[round(t0,4),round(t1,4)]

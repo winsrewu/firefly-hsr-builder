@@ -2,8 +2,8 @@ import bpy,os,sys
 B=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 argv=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 FILES=argv or ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend','Firefly_HSR_Physics.blend','Firefly_HSR_Comp_Asset.blend','Firefly_HSR_Tune.blend']
-NAMES=['FF_CTRL Face Lit Colour','FF_CTRL Face Shadow Colour','FF_CTRL Face SDF Angle Offset','FF_CTRL SDF Edge Half Width','FF_CTRL AO Amount','FF_CTRL AO Distance','FF_CTRL Light Side Threshold','FF_CTRL Head Forward','FF_CTRL Face SDF Threshold Max','FF_CTRL EyeThrough Max Opacity']
-DESC={'FF_CTRL Face Lit Colour':'Face lit-side RGB colour','FF_CTRL Face Shadow Colour':'Face shadow-side RGB colour','FF_CTRL Face SDF Angle Offset':'Offset added to the Face SDF threshold; higher = more shadow','FF_CTRL SDF Edge Half Width':'Smoothstep half width around SDF threshold','FF_CTRL AO Amount':'Face AO multiply amount','FF_CTRL AO Distance':'Face AO sample distance','FF_CTRL Light Side Threshold':'X threshold for FaceMap R/G side selection','FF_CTRL Head Forward':'Head forward XYZ vector for SDF angle','FF_CTRL Face SDF Threshold Max':'Face SDF threshold upper clamp (default 0.90); limits the shadow threshold','FF_CTRL EyeThrough Max Opacity':'Eye-through max alpha at yaw 0 (0..1; min is always 0). alpha=EyeColour.a*yawCos*frontGate*this'}
+NAMES=['FF_CTRL Face Lit Colour','FF_CTRL Face Shadow Colour','FF_CTRL Face SDF Angle Offset','FF_CTRL SDF Edge Half Width','FF_CTRL AO Amount','FF_CTRL AO Distance','FF_CTRL Light Side Threshold','FF_CTRL Head Forward','FF_CTRL Face SDF Threshold Max','FF_CTRL Face SDF Curve Mix','FF_CTRL EyeThrough Max Opacity']
+DESC={'FF_CTRL Face Lit Colour':'Face lit-side RGB colour','FF_CTRL Face Shadow Colour':'Face shadow-side RGB colour','FF_CTRL Face SDF Angle Offset':'Offset added to the Face SDF threshold; higher = more shadow','FF_CTRL SDF Edge Half Width':'Smoothstep half width around SDF threshold','FF_CTRL AO Amount':'Face AO multiply amount','FF_CTRL AO Distance':'Face AO sample distance','FF_CTRL Light Side Threshold':'X threshold for FaceMap R/G side selection','FF_CTRL Head Forward':'Head forward XYZ vector for SDF angle','FF_CTRL Face SDF Threshold Max':'Face SDF threshold upper clamp (default 0.90); limits the shadow threshold','FF_CTRL Face SDF Curve Mix':'0 = original linear angle; 1 = coverage-calibrated Hermite curve; linear blend (default 0.7)','FF_CTRL EyeThrough Max Opacity':'Eye-through max alpha at yaw 0 (0..1; min is always 0). alpha=EyeColour.a*yawCos*frontGate*this'}
 def readnode(nt,name):
  n=nt.nodes[name]
  if n.bl_idname=='ShaderNodeRGB': return list(n.outputs[0].default_value)
@@ -44,7 +44,7 @@ for fn in FILES:
  for k in ['FF_CTRL Face Lit Colour','FF_CTRL Face Shadow Colour']:
   try: hub.id_properties_ui(k).update(subtype='COLOR')
   except Exception as e: print('HUB_UICOLOR_ERR',k,e)
- for k in ['FF_CTRL EyeThrough Max Opacity','FF_CTRL Face SDF Threshold Max']:
+ for k in ['FF_CTRL EyeThrough Max Opacity','FF_CTRL Face SDF Threshold Max','FF_CTRL Face SDF Curve Mix']:
   try: hub.id_properties_ui(k).update(min=0.0,max=1.0,soft_min=0.0,soft_max=1.0)
   except Exception as e: print('HUB_UIRANGE_ERR',k,e)
  # remove mirror value node (no longer needed; central=hub)

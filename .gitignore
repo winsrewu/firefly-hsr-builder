@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+
+# User inputs and generated build outputs (never commit)
+textures/
+tmp/
+logs/
+out/
+out.zip
+*.blend
+*.blend1
+source_import.blend
+hair_fbx_rigged_source.blend
+
+# Unpacked third-party addon created at build time from the vendored zip
+refs_v7/miku_miku_toon/
+
+VERIFY_REPORT.json
+renders_comp/
+renders/
+refs_v7/mmt_fix_*.png

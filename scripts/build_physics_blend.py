@@ -1,0 +1,9 @@
+import bpy,os,time
+from mathutils import Vector
+B=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); bpy.ops.preferences.addon_enable(module='bl_ext.blender_org.mmd_tools'); bpy.ops.wm.open_mainfile(filepath=os.path.join(B,'Firefly_HSR_Lookdev.blend'))
+bpy.ops.mmd_tools.import_model(filepath=os.environ['FF_PMX_PATH'],types={'PHYSICS'},scale=.08); root=bpy.data.objects['流萤3.0']; bpy.context.view_layer.objects.active=root; root.select_set(True); t=time.time(); bpy.ops.mmd_tools.build_rig(non_collision_distance_scale=1.5,collision_margin=1e-6); print('BUILT',round(time.time()-t,1))
+arm=bpy.data.objects['流萤3.0_arm']; m=bpy.data.objects['Firefly_Mesh']; next(x for x in m.modifiers if x.type=='ARMATURE').object=arm; old=bpy.data.objects['Firefly_Rig']; old.hide_render=True; old.hide_set(True); print('SWAPPED')
+sc=bpy.context.scene; rbw=sc.rigidbody_world; rbw.enabled=True; sc.frame_start=1; sc.frame_end=96; rbw.point_cache.frame_start=1; rbw.point_cache.frame_end=96; print('RANGE',rbw.point_cache.frame_start,rbw.point_cache.frame_end)
+# preview camera matching closeup used in comparisons
+cd=bpy.data.cameras.new('FF_Physics_Cam'); cam=bpy.data.objects.new('FF_Physics_Cam',cd); sc.collection.objects.link(cam); cd.type='ORTHO'; cd.ortho_scale=.78; cam.location=(.34,-3,1.5); cam.rotation_euler=(Vector((.04,0,1.36))-cam.location).to_track_quat('-Z','Y').to_euler(); sc.camera=cam
+sc['ff_physics']='MMD Tools original PMX physics: 620 rigid bodies, 1040 joints, built constraints; physics armature 流萤3.0_arm drives Firefly_Mesh. frame 1-96. Wind test scenes are separate script runs.'; bpy.ops.wm.save_as_mainfile(filepath=os.path.join(B,'Firefly_HSR_Physics.blend'),compress=True); print('SAVED')

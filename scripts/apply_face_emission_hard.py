@@ -1,0 +1,5 @@
+import bpy,os
+B=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for fn in ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend']:
+    bpy.ops.wm.open_mainfile(filepath=os.path.join(B,fn)); nt=bpy.data.materials['脸'].node_tree; rr=nt.nodes['V19 Face SDF Shadow Ramp']; e=rr.color_ramp.elements; e[0].position=.520; e[0].color=(.48,.42,.45,1); e[1].position=.522; e[1].color=(.80,.76,.76,1); out=next(n for n in nt.nodes if n.bl_idname=='ShaderNodeOutputMaterial'); em=nt.nodes.get('V23 Face Emission (SDF only)') or nt.nodes.new('ShaderNodeEmission'); em.name='V23 Face Emission (SDF only)'; em.inputs['Strength'].default_value=1.0; nt.links.new(nt.nodes['V19 Face Base x SDF Ramp'].outputs['Color'],em.inputs['Color']); nt.links.new(em.outputs[0],out.inputs['Surface']); print('V23SET',fn); bpy.context.scene.render.use_stamp=False; bpy.ops.wm.save_as_mainfile(filepath=os.path.join(B,fn),compress=True)
+print('DONE')

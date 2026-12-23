@@ -1,0 +1,2 @@
+import bpy,os
+B=os.path.dirname(os.path.dirname(os.path.abspath(__file__))); bpy.ops.wm.open_mainfile(filepath=os.path.join(B,'Firefly_HSR_Physics.blend')); nt=bpy.data.materials['脸'].node_tree; nt.nodes['V19 Live Light'].attribute_type='VIEW_LAYER'; nt.nodes['V19 Light From Right'].operation='GREATER_THAN'; print('PHYSDIR',nt.nodes['V19 Live Light'].attribute_type,nt.nodes['V19 Light From Right'].operation); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(B,'Firefly_HSR_Physics.blend'),compress=True); print('DONE')

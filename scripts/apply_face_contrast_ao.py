@@ -1,0 +1,6 @@
+import bpy,os
+B=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for fn in ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend']:
+    bpy.ops.wm.open_mainfile(filepath=os.path.join(B,fn)); nt=bpy.data.materials['脸'].node_tree; e=nt.nodes['V19 Face SDF Shadow Ramp'].color_ramp.elements; e[0].color=(.68,.61,.63,1); e[1].color=(.80,.76,.76,1); em=nt.nodes['V23 Face Emission (SDF only)']; src=nt.nodes['V19 Face Base x SDF Ramp']; ao=nt.nodes.get('V24 Hair AO') or nt.nodes.new('ShaderNodeAmbientOcclusion'); ao.name='V24 Hair AO'; ao.inputs['Distance'].default_value=.08; mix=nt.nodes.get('V24 Face AO Multiply') or nt.nodes.new('ShaderNodeMixRGB'); mix.name='V24 Face AO Multiply'; mix.blend_type='MULTIPLY'; mix.inputs['Fac'].default_value=.65; nt.links.new(src.outputs['Color'],mix.inputs['Color1']); nt.links.new(ao.outputs['Color'],mix.inputs['Color2']); nt.links.new(mix.outputs['Color'],em.inputs['Color']); print('V24SET',fn)
+    bpy.context.scene.render.use_stamp=False; bpy.ops.wm.save_as_mainfile(filepath=os.path.join(B,fn),compress=True)
+print('DONE')

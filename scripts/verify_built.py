@@ -25,8 +25,8 @@ for fn in ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend','Firefly_HSR_Phy
     ck(me is not None and len(me.vertices)==27505, fn+' vertices !=27505')
     ck(me is not None and len(me.polygons)==36492, fn+' polygons !=36492')
     nt=bpy.data.materials['脸'].node_tree if bpy.data.materials.get('脸') else None
-    ck(nt is not None and len(nt.nodes)==60, fn+' face nodes !=60 (59 + From Min value)')
-    ck(nt is not None and len(nt.links)==65, fn+' face links !=65 (64 + From Min link)')
+    ck(nt is not None and len(nt.nodes)==54, fn+' face nodes !=54')
+    ck(nt is not None and len(nt.links)==58, fn+' face links !=58')
     ck(nt is not None and 'V32 Key ToLight' not in nt.nodes, fn+' has V32 Key ToLight')
     cc=nt.nodes.get('V28 Clamp Cos') if nt else None
     ck(cc is not None and abs(cc.inputs[1].default_value+1.0)<1e-6, fn+' V28 Clamp Cos Min must be -1 (back hemisphere)')
@@ -92,16 +92,20 @@ for fn in ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend','Firefly_HSR_Phy
         ck(bool(_gn.inputs['Front Gate'].links) and _gn.inputs['Front Gate'].links[0].from_node.name=='MMT_Front_Gate', fn+' yaw group FrontGate source wrong '+_m)
         ck(not any(n.name.startswith('FF_Yaw_') for n in _nt.nodes), fn+' old per-material FF_Yaw nodes remain '+_m)
     ck(bool(sc.get('ff_eyethrough_angle_fade')), fn+' angle fade flag missing')
-    _cl=nt.nodes.get('FF Face Threshold Linear Map'); _cv=nt.nodes.get('FF_CTRL Face SDF Threshold Max')
-    ck(_cl is not None and _cv is not None and abs(_cv.outputs[0].default_value-0.90)<1e-6, fn+' face threshold linear map or FF_CTRL value missing or not .90')
-    ck(_cl is not None and _cl.bl_idname=='ShaderNodeMapRange' and _cl.interpolation_type=='LINEAR' and _cl.clamp and bool(_cl.inputs['From Max'].links) and _cl.inputs['From Max'].links[0].from_node.name=='FF_CTRL Face SDF Threshold From Max' and bool(_cl.inputs['From Min'].links) and _cl.inputs['From Min'].links[0].from_node.name=='FF_CTRL Face SDF Threshold From Min' and abs(_cl.inputs['To Min'].default_value)<1e-6, fn+' face threshold map is not linear 0..1 to 0..max')
-    _cfm=nt.nodes.get('FF_CTRL Face SDF Threshold From Max')
-    ck(_cfm is not None and abs(_cfm.outputs[0].default_value-1.0)<1e-6, fn+' FF_CTRL Face SDF Threshold From Max missing or not 1.0')
-    _cfmin=nt.nodes.get('FF_CTRL Face SDF Threshold From Min')
-    ck(_cfmin is not None and abs(_cfmin.outputs[0].default_value-0.15)<1e-6, fn+' FF_CTRL Face SDF Threshold From Min missing or not 0.15')
-    ck(_cl is not None and bool(_cl.inputs['To Max'].links) and _cl.inputs['To Max'].links[0].from_node.name=='FF_CTRL Face SDF Threshold Max', fn+' threshold map To Max not driven by FF_CTRL value')
-    ck(_cl is not None and _cl.outputs['Result'].links and all(l.to_node.name in ('V29 Face SDF Low','V29 Face SDF High') for l in _cl.outputs['Result'].links), fn+' threshold map not wired to V29 Low/High')
-    ck(nt.nodes.get('FF Face Threshold Max Clamp') is None, fn+' old SDF threshold clamp still present')
+    _cl=nt.nodes.get('FF Face Threshold Max Clamp'); _cv=nt.nodes.get('FF_CTRL Face SDF Threshold Max')
+    ck(_cl is not None and _cv is not None and _cl.bl_idname=='ShaderNodeClamp' and abs(_cv.outputs[0].default_value-0.90)<1e-6, fn+' face threshold clamp or FF_CTRL value missing or not .90')
+    ck(_cl is not None and abs(_cl.inputs['Min'].default_value)<1e-6 and bool(_cl.inputs['Max'].links) and _cl.inputs['Max'].links[0].from_node.name=='FF_CTRL Face SDF Threshold Max', fn+' Face SDF threshold clamp range not linked to FF_CTRL Max')
+    ck(_cl is not None and bool(_cl.inputs['Value'].links) and _cl.inputs['Value'].links[0].from_node.name=='V28 Face SDF Threshold + Offset', fn+' Face SDF threshold clamp input not from V28 threshold+offset')
+    ck(_cl is not None and bool(_cl.outputs['Result'].links) and all(l.to_node.name in ('V29 Face SDF Low','V29 Face SDF High') for l in _cl.outputs['Result'].links), fn+' threshold clamp not wired to V29 Low/High')
+    ck(nt.nodes.get('FF Face Threshold Linear Map') is None and nt.nodes.get('FF_CTRL Face SDF Threshold From Max') is None and nt.nodes.get('FF_CTRL Face SDF Threshold From Min') is None, fn+' old face threshold linear remap still present')
+    ck(nt.nodes.get('V28 Abs Light Z') is None and nt.nodes.get('V28 Vertical Term') is None, fn+' old face vertical-term nodes still present')
+    _fc=nt.nodes.get('FF Face SDF Angle Curve')
+    ck(_fc is not None and _fc.bl_idname=='ShaderNodeFloatCurve' and len(_fc.mapping.curves[0].points)==49, fn+' Face SDF Angle Curve FloatCurve missing or not 49 points')
+    if _fc is not None and len(_fc.mapping.curves[0].points)==49:
+        _fm=_fc.mapping; _fmp=_fm.curves[0]; _vals=[_fm.evaluate(_fmp,x) for x in (0.0,0.25,0.5,0.75,1.0)]
+        ck(abs(_vals[0])<1e-6 and abs(_vals[-1]-0.9)<1e-4 and all(_vals[i]<=_vals[i+1]+1e-6 for i in range(4)), fn+' Face SDF Angle Curve endpoints/monotonicity wrong '+repr(_vals))
+        ck(all(p.handle_type=='AUTO_CLAMPED' for p in _fmp.points), fn+' Face SDF Angle Curve handles not AUTO_CLAMPED')
+        ck(_fc.inputs['Value'].links and _fc.inputs['Value'].links[0].from_node.name=='V28 Face SDF Threshold' and _fc.outputs[0].links and _fc.outputs[0].links[0].to_node.name=='V28 Face SDF Threshold + Offset', fn+' Face SDF Angle Curve not wired between angle and offset')
     ck(sc.get('ff_face_threshold_max')=='0.90', fn+' face threshold max flag missing')
     cg=sc.compositing_node_group
     er=cg.nodes.get('FF EyeThrough · Eye Layer') if cg else None
@@ -220,10 +224,10 @@ for fn in ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend','Firefly_HSR_Phy
     _hubo=bpy.data.objects.get('FF_PARAM_HUB')
     ck(_hubo is not None, fn+' FF_PARAM_HUB empty missing')
     _hk=[k for k in (_hubo.keys() if _hubo else []) if k.startswith('FF_CTRL ')]
-    ck(len(_hk)==17, fn+' FF_PARAM_HUB props !=17: '+str(len(_hk)))
+    ck(len(_hk)==12, fn+' FF_PARAM_HUB props !=12: '+str(len(_hk)))
+    ck('FF_CTRL Face SDF Angle Offset' in _hk if _hubo is not None else False, fn+' Face SDF Angle Offset control missing')
+    ck(not any(k in _hk for k in ['FF_CTRL Light Angle Offset','FF_CTRL Vertical Start','FF_CTRL Vertical End','FF_CTRL Vertical Gain','FF_CTRL Face SDF Threshold From Max','FF_CTRL Face SDF Threshold From Min']), fn+' removed face SDF controls still present')
     ck('FF_CTRL Body Main Shadow Half Width' in _hk, fn+' body main shadow half width control missing')
-    ck('FF_CTRL Face SDF Threshold From Max' in _hk, fn+' face SDF threshold From Max control missing')
-    ck('FF_CTRL Face SDF Threshold From Min' in _hk, fn+' face SDF threshold From Min control missing')
     ck('FF_CTRL Eye Region Brightness' in _hk, fn+' eye region brightness control missing')
     ck('FF_CTRL EyeShadow Colour' in _hk, fn+' EyeShadow colour control missing')
     _eui=_hubo.id_properties_ui('FF_CTRL EyeShadow Colour').as_dict() if _hubo and 'FF_CTRL EyeShadow Colour' in _hk else {}

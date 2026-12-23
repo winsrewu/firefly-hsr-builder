@@ -16,16 +16,13 @@ for fn in files:
     for n in dead: nt.nodes.remove(n)
     print('REMOVED_DEAD',fn,len(dead))
     # rename existing equivalent controls
-    for old,new,lab,note in [('V28 Face Lit Colour','FF_CTRL Face Lit Colour','FF_CTRL / Face Lit Colour','RGB of lit side. Current: .73,.69,.69'),('V28 Face Shadow Colour','FF_CTRL Face Shadow Colour','FF_CTRL / Face Shadow Colour','RGB of shadow side. Current: .55,.49,.51'),('V28 Face SDF Angle Offset','FF_CTRL Light Angle Offset','FF_CTRL / Light Angle Offset','Added to face SDF threshold. + = more shadow. Current 0.0')]:
+    for old,new,lab,note in [('V28 Face Lit Colour','FF_CTRL Face Lit Colour','FF_CTRL / Face Lit Colour','RGB of lit side. Current: .73,.69,.69'),('V28 Face Shadow Colour','FF_CTRL Face Shadow Colour','FF_CTRL / Face Shadow Colour','RGB of shadow side. Current: .55,.49,.51'),('V28 Face SDF Angle Offset','FF_CTRL Face SDF Angle Offset','FF_CTRL / Face SDF Angle Offset','Added to the Face SDF threshold. + = more shadow. Current 0.0')]:
         n=nt.nodes[old]; n.name=new; n.label=lab; n['ff_note']=note
     def val(nm,lab,val,note):
         n=nt.nodes.new('ShaderNodeValue'); n.name=nm; n.label=lab; n.outputs[0].default_value=val; n['ff_note']=note; return n
     edge=val('FF_CTRL SDF Edge Half Width','FF_CTRL / SDF Edge Half Width',.006,'Half width of smoothstep around SDF threshold. 0 = pure hard; current .006 = crisp antialias. Change applies immediately.'); nt.links.new(edge.outputs[0],nt.nodes['V29 Face SDF Low'].inputs[1]); nt.links.new(edge.outputs[0],nt.nodes['V29 Face SDF High'].inputs[1])
     aod=val('FF_CTRL AO Distance','FF_CTRL / AO Distance',.08,'Ambient Occlusion distance for face AO. Current .08.'); nt.links.new(aod.outputs[0],nt.nodes['V24 Hair AO'].inputs['Distance'])
     aoa=val('FF_CTRL AO Amount','FF_CTRL / AO Amount',.65,'Multiply mix factor for face AO. Current .65.'); nt.links.new(aoa.outputs[0],nt.nodes['V24 Face AO Multiply'].inputs['Fac'])
-    vs=val('FF_CTRL Vertical Start','FF_CTRL / Vertical Start',.78,'MapRange |Lz| start for vertical term. Current .78.'); nt.links.new(vs.outputs[0],nt.nodes['V28 Vertical Term'].inputs['From Min'])
-    ve=val('FF_CTRL Vertical End','FF_CTRL / Vertical End',1.0,'MapRange |Lz| end for vertical term. Current 1.0.'); nt.links.new(ve.outputs[0],nt.nodes['V28 Vertical Term'].inputs['From Max'])
-    vg=val('FF_CTRL Vertical Gain','FF_CTRL / Vertical Gain',.143,'MapRange output max of vertical term. Current .143.'); nt.links.new(vg.outputs[0],nt.nodes['V28 Vertical Term'].inputs['To Max'])
     lst=val('FF_CTRL Light Side Threshold','FF_CTRL / Light Side Threshold',0.0,'X > this => use Red map; else use Green map. Current 0.0.'); nt.links.new(lst.outputs[0],nt.nodes['V19 Light From Right'].inputs[1])
     hf=nt.nodes.new('ShaderNodeCombineXYZ'); hf.name='FF_CTRL Head Forward'; hf.label='FF_CTRL / Head Forward (XYZ)'; hf.inputs['X'].default_value=0; hf.inputs['Y'].default_value=-1; hf.inputs['Z'].default_value=0; hf['ff_note']='Reference forward vector used in angle dot product. Current (0,-1,0).'; nt.links.new(hf.outputs[0],nt.nodes['V28 Dot HeadForward'].inputs[1])
     print('CONTROLS_ADDED',fn)
@@ -51,7 +48,7 @@ for fn in files:
         return f
     # use halves: source/side and angle threshold, tone/output - classify by name sets to avoid frame content guessing
     src={'mmt_face_sdf_uv','mmt_face_sdf','V19 Facemap RGB Split','V19 Live Light','V19 Live Light X','V19 RminusG','V19 Light From Right','V19 Channel Pick Mul','V19 SDF Selected Channel'}
-    thr={'V28 Light XY Vector','V28 Light XY Length','V28 Dot HeadForward','V28 Cos Light Forward','V28 Clamp Cos','V28 Angle Pi','V28 Angle Normalized','V28 Abs Light Z','V28 Vertical Term','V28 Face SDF Threshold','V28 Face SDF Threshold + Offset','V29 Face SDF Low','V29 Face SDF High','V29 Face SDF Soft Hard Mask'}
+    thr={'V28 Light XY Vector','V28 Light XY Length','V28 Dot HeadForward','V28 Cos Light Forward','V28 Clamp Cos','V28 Angle Pi','V28 Angle Normalized','V28 Face SDF Threshold','V28 Face SDF Threshold + Offset','V29 Face SDF Low','V29 Face SDF High','V29 Face SDF Soft Hard Mask'}
     tone={'FF_CTRL Face Lit Colour','FF_CTRL Face Shadow Colour','V28 Face SDF Dynamic Mix','V24 Hair AO','V24 Face AO Multiply','V23 Face Emission (SDF only)','Material Output'}
     f1=frame('FF_01_FRAME','FF 01 / FACEMAP · LIVE LIGHT · SIDE SELECT',src,(0.16,0.27,0.34),None)
     f2=frame('FF_02_FRAME','FF 02 / ANGLE-DRIVEN SDF THRESHOLD',thr,(0.23,0.22,0.38),None)
@@ -59,7 +56,7 @@ for fn in files:
     tone.discard('FF_CTRL Face Lit Colour'); tone.discard('FF_CTRL Face Shadow Colour')
     f3=frame('FF_03_FRAME','FF 03 / TONE · AO · EMISSION',tone,(0.28,0.24,0.18),None)
     ctrl_frame=nt.nodes.new('NodeFrame'); ctrl_frame.name='FF_CTRL_FRAME'; ctrl_frame.label='FF CTRL / EDIT THESE VALUES  →  changes apply immediately'; ctrl_frame.label_size=30; ctrl_frame.use_custom_color=True; ctrl_frame.color=(0.28,0.2,0.12); ctrl_frame.location=(1300,1000)
-    order=['FF_CTRL Face Lit Colour','FF_CTRL Face Shadow Colour','FF_CTRL Light Angle Offset','FF_CTRL SDF Edge Half Width','FF_CTRL AO Amount','FF_CTRL AO Distance','FF_CTRL Vertical Start','FF_CTRL Vertical End','FF_CTRL Vertical Gain','FF_CTRL Light Side Threshold','FF_CTRL Head Forward']
+    order=['FF_CTRL Face Lit Colour','FF_CTRL Face Shadow Colour','FF_CTRL Face SDF Angle Offset','FF_CTRL SDF Edge Half Width','FF_CTRL AO Amount','FF_CTRL AO Distance','FF_CTRL Light Side Threshold','FF_CTRL Head Forward']
     for i,nm in enumerate(order):
         n=nt.nodes[nm]; n.parent=ctrl_frame; n.location=(20+(i%4)*300, -40-(i//4)*135)
     # descriptive labels for other important nodes

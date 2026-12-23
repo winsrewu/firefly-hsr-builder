@@ -113,6 +113,7 @@ def build(model_args=None) -> None:
     run_blender('scripts/apply_eyethrough_occlusion.py')
     run_blender('scripts/apply_eyethrough_angle_fade.py')
     run_blender('scripts/apply_face_threshold_cap.py')
+    run_blender('scripts/apply_face_sdf_angle_curve.py')
     run_blender('scripts/centralize_eyethrough_alpha.py')
     run_blender('scripts/apply_clear_eye_mmt_outline.py')
     run_blender('scripts/apply_central_parameter_hub.py')

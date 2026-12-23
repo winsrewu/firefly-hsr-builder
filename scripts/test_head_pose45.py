@@ -39,11 +39,10 @@ if wl is not None:
     def _th(h):
         xy=Vector((Vector(wl).x,Vector(wl).y,0)); hh=Vector((h[0],h[1],0));
         cs=max(-1.0,min(1.0,xy.dot(hh)/(xy.length*hh.length))); ac=math.acos(cs)/3.14159265
-        # vertical term is a monotonic small correction; compute from actual hub controls
-        vs=float(hub['FF_CTRL Vertical Start']); ve=float(hub['FF_CTRL Vertical End']); vg=float(hub['FF_CTRL Vertical Gain']); v=abs(lz); vt=max(0.0,min(1.0,(v-vs)/(ve-vs)))*vg
-        lo=float(hub['FF_CTRL Face SDF Threshold From Min']); hi=float(hub['FF_CTRL Face SDF Threshold From Max']); raw=ac+vt+float(hub['FF_CTRL Light Angle Offset'])
-        tt=max(0.0,min(1.0,(raw-lo)/(hi-lo)))
-        return tt*float(hub['FF_CTRL Face SDF Threshold Max'])
+        _fc=nt.nodes.get('FF Face SDF Angle Curve')
+        if _fc is not None: ac=float(_fc.mapping.evaluate(_fc.mapping.curves[0],ac))
+        raw=ac+float(hub['FF_CTRL Face SDF Angle Offset'])
+        return max(0.0,min(float(hub['FF_CTRL Face SDF Threshold Max']),raw))
     t0=_th(hf0); t1=_th(hv); ck(abs(t1-t0)>0.15,'head45 face SDF threshold does not respond: %.4f -> %.4f'%(t0,t1)); REP['sdf_threshold']=[round(t0,4),round(t1,4)]
 # all drivers must remain valid after the pose change
 bad=[]; nvalid=0

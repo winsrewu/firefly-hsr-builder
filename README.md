@@ -20,16 +20,7 @@ python rebuild.py --pmx <流萤3.0.pmx> --source <official asset-tree> --extra-t
 - `--asset-mode embedded|external`; `--archive out.zip`; `--verify-only` reruns [verify_built.py](scripts/verify_built.py) only (the seven regression tests run during a full rebuild).
 - For FBX-only use, pass official textures separately: `--extra-texture <asset-tree>/Texture2D --extra-texture <...>/W_168_Miss_FaceMap_00.png`. Pass only the W168 file from that folder; the folder also contains older duplicate official textures.
 
-## Main light and eye shading
-
-`FF_KeySun.data.color` is the main-light tint. White is neutral; other colors multiply the face and the `FF_Toon_Shading` materials.
-
-Strength is stored on the `FF_PARAM_HUB` object:
-
-- `FF_CTRL Key Light Lit Strength` / `FF_CTRL Key Light Shadow Strength` control the lit and shadow brightness of non-eye `FF_Toon_Shading` materials (hair, body, clothing, accessories).
-- `FF_CTRL Face Key Light Lit Strength` / `FF_CTRL Face Key Light Shadow Strength` control the lit and shadow brightness of the face separately.
-
-The eye-area materials (`眼睛`, `眼白`, `眉毛`, `表情`) do not receive object-cast shadows or Face SDF toon shading. Their overall brightness is controlled by `FF_CTRL Eye Region Brightness`, while their base color still receives the main-light tint. The strength controls default to 1.0. The embedded `FF_TUNING_GUIDE` text block in the Tune file lists the controls, and `FF_TUNE_RESET.py` resets the hub values.
+For a short overview of the render pipeline and all `FF_CTRL` controls, see [TECHNICAL_REFERENCE.md](TECHNICAL_REFERENCE.md).
 
 ## Adding your own scene objects
 

@@ -141,12 +141,14 @@ def build(model_args=None) -> None:
     run_blender('scripts/apply_body_main_shadow_width.py')
     run_blender('scripts/apply_head_forward_bone_driver.py')
     run_blender('scripts/apply_mouth_outline_angle.py')
+    run_blender('scripts/apply_key_light_tint.py')
     for _gf in ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend','Firefly_HSR_Physics.blend','Firefly_HSR_Comp_Asset.blend','Firefly_HSR_Tune.blend']:
         run_blender('scripts/protect_from_addon.py', _gf)
     run_blender('scripts/verify_built.py')
     run_blender('scripts/test_head_pose45.py')
     run_blender('scripts/test_eyethrough_sync.py')
     run_blender('scripts/test_eyeshadow_shapekeys.py')
+    run_blender('scripts/test_mainlight_tint.py')
     run_blender('scripts/test_postfx_occluder.py')
     if sha(SOURCE_INPUT) != src_hash:
         raise RuntimeError('source_import.blend was modified by a stage!')

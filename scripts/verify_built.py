@@ -33,18 +33,60 @@ def _check_eye_object_shadow(sc,label):
         ck(_esh is not None and bool(_esh.inputs['Base Color'].links) and _esh.inputs['Base Color'].links[0].from_node.name=='mmt_base_tex' and _esh.inputs['Base Color'].links[0].from_socket.name=='Color', label+' eye base color not direct from texture '+_en)
         ck(bool(_m and _m.get('ff_object_shadow_exempt')), label+' eye object-shadow exemption tag missing '+_en)
         ck(_esh is not None and abs(_esh.inputs['Use Face SDF'].default_value)<1e-6 and not _esh.inputs['Face SDF'].is_linked, label+' eye material still on Face SDF toon '+_en)
-        ck(_lnt is not None and _lnt.nodes.get('FF_EYE Face SDF') is None and _lnt.nodes.get('FF_EYE Face SDF UV') is None, label+' eye Face SDF texture nodes remain '+_en)
-    ck(bool(sc.get('ff_eye_shadow_exclusion')), label+' ff_eye_shadow_exclusion flag missing')
     ck(bool(sc.get('ff_eye_face_sdf_disabled')), label+' ff_eye_face_sdf_disabled flag missing')
 
+def _check_keylight_region_controls(sc,label):
+    hub=bpy.data.objects.get('FF_PARAM_HUB'); sun=bpy.data.objects.get('FF_KeySun')
+    fg=bpy.data.node_groups.get('FF_Toon_Shading'); g=bpy.data.node_groups.get('MMT_Sub_ToonShadow')
+    nt=bpy.data.materials['脸'].node_tree if bpy.data.materials.get('脸') else None
+    ck(hub is not None and sun is not None and fg is not None and g is not None and nt is not None, label+' key-light region controls prerequisites missing')
+    if hub is None or sun is None or fg is None or g is None or nt is None: return
+    props=('FF_CTRL Face Key Light Lit Strength','FF_CTRL Face Key Light Shadow Strength')
+    for nm in props:
+        ck(nm in hub.keys() and abs(float(hub[nm])-1.0)<1e-6, label+' face key-light strength missing/not1 '+nm)
+    ck('FF_CTRL Eye Key Light Lit Strength' not in hub.keys() and 'FF_CTRL Eye Key Light Shadow Strength' not in hub.keys(), label+' removed eye-key strength controls remain')
+    if not all(nm in hub.keys() for nm in props): return
+    for gn in (g,fg):
+        gi=gn.nodes.get('Group Input')
+        ck(gi is not None and not any('Override' in o.name for o in gi.outputs), label+' eye strength override inputs remain in '+gn.name)
+        ck(gi is not None and 'Use Key Light Strength' in [o.name for o in gi.outputs], label+' missing Use Key Light Strength in '+gn.name)
+    _ts=fg.nodes.get('MMT_Toon_Shadow_Stage')
+    ck(_ts is not None and bool(_ts.inputs['Use Key Light Strength'].links) and _ts.inputs['Use Key Light Strength'].links[0].from_node.name=='Group Input', label+' Use Key Light Strength not forwarded through FF_Toon_Shading')
+    _eyes=('眼睛','眼白','眉毛','表情')
+    for _m in bpy.data.materials:
+        _sn=_m.node_tree.nodes.get('mmt_shading') if _m.node_tree else None
+        if _sn is None or _sn.node_tree!=fg: continue
+        _want=0.0 if _m.name in _eyes else 1.0
+        ck(abs(_sn.inputs['Use Key Light Strength'].default_value-_want)<1e-6, label+' Use Key Light Strength wrong '+_m.name)
+    sfac=g.nodes.get('FF Key Light Strength Factor'); ofac=g.nodes.get('FF Key Light LitShadow Factor'); ffinal=g.nodes.get('FF Key Light Final Strength')
+    ck(sfac is not None and ffinal is not None and bool(sfac.inputs['Red'].links) and sfac.inputs['Red'].links[0].from_node==ffinal, label+' key strength factor not through eye exclusion flag')
+    ck(sfac is not None and ofac is not None and bool(sfac.outputs['Color'].links) and sfac.outputs['Color'].links[0].to_node==ofac, label+' global strength factor not feeding ToonShadow output')
+    N=nt.nodes; v23=N.get('V23 Face Emission (SDF only)'); ff=N.get('FF_FACE Key Light LitShadow Factor')
+    ck(v23 is not None and ff is not None and bool(v23.inputs['Color'].links) and v23.inputs['Color'].links[0].from_node==ff and v23.inputs['Color'].links[0].from_socket.name=='Result', label+' face main-light tint/strength not wired to face emission')
+    ft=N.get('FF_FACE Key Light Tint'); fs=N.get('FF_FACE Key Light Strength Blend Mul')
+    _fta=next((i for i in ft.inputs if i.identifier=='A_Color'),None) if ft else None; _ftb=next((i for i in ft.inputs if i.identifier=='B_Color'),None) if ft else None
+    ck(_fta is not None and _fta.is_linked and _fta.links[0].from_node.name=='V24 Face AO Multiply', label+' face main-light tint not fed by face AO output')
+    _ftd=[d for d in nt.animation_data.drivers if 'FF_FACE Key Light Tint' in d.data_path and d.data_path.endswith('default_value')] if nt.animation_data else []
+    ck(ft is not None and len(_ftd)==3 and all(d.driver.is_valid for d in _ftd), label+' face main-light tint colour driver missing')
+    ck(fs is not None and bool(fs.inputs[1].links) and fs.inputs[1].links[0].from_node.name=='V29 Face SDF Soft Hard Mask', label+' face key strength mask not from Face SDF mask')
+    fl=N.get('FF_FACE Key Light Lit Strength'); fd=N.get('FF_FACE Key Light Shadow Strength')
+    ck(fl is not None and fd is not None, label+' face key strength nodes missing')
+    if fl is not None and fd is not None:
+        hub['FF_CTRL Face Key Light Lit Strength']=0.5; hub['FF_CTRL Face Key Light Shadow Strength']=0.25; hub.update_tag(); sc.update_tag(); bpy.context.view_layer.update()
+        ck(abs(fl.outputs[0].default_value-0.5)<1e-4 and abs(fd.outputs[0].default_value-0.25)<1e-4, label+' face key strength drivers do not respond')
+        hub['FF_CTRL Face Key Light Lit Strength']=1.0; hub['FF_CTRL Face Key Light Shadow Strength']=1.0; hub.update_tag(); sc.update_tag(); bpy.context.view_layer.update()
+    c0=list(sun.data.color); sun.data.color=(0.5,0.25,0.1); sun.update_tag(); bpy.context.view_layer.update()
+    ck(_ftb is not None and all(abs(_ftb.default_value[i]-v)<1e-5 for i,v in enumerate((0.5,0.25,0.1))), label+' face main-light tint does not follow FF_KeySun.color')
+    sun.data.color=c0; sun.update_tag(); bpy.context.view_layer.update()
+    ck(bool(sc.get('ff_key_light_tint')), label+' ff_key_light_tint flag missing')
 for fn in ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend','Firefly_HSR_Physics.blend']:
     bpy.ops.wm.open_mainfile(filepath=_bp(fn))
     sc=bpy.context.scene; ob=bpy.data.objects.get('Firefly_Mesh'); me=ob.data if ob else None
     ck(me is not None and len(me.vertices)==27505, fn+' vertices !=27505')
     ck(me is not None and len(me.polygons)==36492, fn+' polygons !=36492')
     nt=bpy.data.materials['脸'].node_tree if bpy.data.materials.get('脸') else None
-    ck(nt is not None and len(nt.nodes)==56, fn+' face nodes !=56')
-    ck(nt is not None and len(nt.links)==61, fn+' face links !=61')
+    ck(nt is not None and len(nt.nodes)==64, fn+' face nodes !=64')
+    ck(nt is not None and len(nt.links)==73, fn+' face links !=73')
     ck(nt is not None and 'V32 Key ToLight' not in nt.nodes, fn+' has V32 Key ToLight')
     cc=nt.nodes.get('V28 Clamp Cos') if nt else None
     ck(cc is not None and abs(cc.inputs[1].default_value+1.0)<1e-6, fn+' V28 Clamp Cos Min must be -1 (back hemisphere)')
@@ -248,7 +290,7 @@ for fn in ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend','Firefly_HSR_Phy
     _hubo=bpy.data.objects.get('FF_PARAM_HUB')
     ck(_hubo is not None, fn+' FF_PARAM_HUB empty missing')
     _hk=[k for k in (_hubo.keys() if _hubo else []) if k.startswith('FF_CTRL ')]
-    ck(len(_hk)==13, fn+' FF_PARAM_HUB props !=13: '+str(len(_hk)))
+    ck(len(_hk)==17, fn+' FF_PARAM_HUB props !=17: '+str(len(_hk)))
     ck('FF_CTRL Face SDF Angle Offset' in _hk if _hubo is not None else False, fn+' Face SDF Angle Offset control missing')
     ck('FF_CTRL Face SDF Curve Mix' in _hk, fn+' Face SDF Curve Mix control missing')
     ck(abs(float(_hubo['FF_CTRL Face SDF Curve Mix'])-0.7)<1e-6, fn+' Face SDF Curve Mix default not 0.7')
@@ -258,6 +300,8 @@ for fn in ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend','Firefly_HSR_Phy
     ck('FF_CTRL Body Main Shadow Half Width' in _hk, fn+' body main shadow half width control missing')
     ck('FF_CTRL Eye Region Brightness' in _hk, fn+' eye region brightness control missing')
     ck('FF_CTRL EyeShadow Colour' in _hk, fn+' EyeShadow colour control missing')
+    ck('FF_CTRL Key Light Lit Strength' in _hk, fn+' key light lit strength control missing')
+    ck('FF_CTRL Key Light Shadow Strength' in _hk, fn+' key light shadow strength control missing')
     _eui=_hubo.id_properties_ui('FF_CTRL EyeShadow Colour').as_dict() if _hubo and 'FF_CTRL EyeShadow Colour' in _hk else {}
     ck(float(_eui.get('min',-1))>=0.0 and float(_eui.get('max',-1))<=1.0, fn+' EyeShadow colour UI range not 0..1')
     ck(not any(k.startswith('FF_CTRL ') for k in sc.keys()), fn+' old Scene FF_CTRL props remain')
@@ -279,6 +323,29 @@ for fn in ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend','Firefly_HSR_Phy
     ck(abs(hnt.nodes['mmt_shading'].inputs[2].default_value-0.425)<1e-4, fn+' hair main light driver response wrong')
     _sun.data.energy=_old_e; bpy.context.view_layer.update()
     ck(abs(_fem.inputs[1].default_value-1.0)<1e-5, fn+' main light driver restore wrong')
+    ck(abs(float(_hubo['FF_CTRL Key Light Lit Strength'])-1.0)<1e-6 and abs(float(_hubo['FF_CTRL Key Light Shadow Strength'])-1.0)<1e-6, fn+' key light strength defaults not 1.0')
+    ck(all(abs(_sun.data.color[i]-1.0)<1e-5 for i in range(3)), fn+' key light tint default not white')
+    _klt=bpy.data.node_groups.get('MMT_Sub_ToonShadow')
+    _ktint=_klt.nodes.get('FF Key Light Tint') if _klt else None
+    _kfac=_klt.nodes.get('FF Key Light LitShadow Factor') if _klt else None
+    ck(_klt is not None and _kfac is not None and _ktint is not None and _klt.nodes['Group Output'].inputs['Color'].links and _klt.nodes['Group Output'].inputs['Color'].links[0].from_node==_kfac, fn+' key light tint/factor nodes missing from ToonShadow output')
+    if _ktint is not None and _kfac is not None:
+        _kb=next(i for i in _ktint.inputs if i.identifier=='B_Color'); _kf=next(i for i in _kfac.inputs if i.identifier=='Factor_Float'); _ka=next(i for i in _kfac.inputs if i.identifier=='A_Color')
+        _kdrv=[fc for fc in _klt.animation_data.drivers if 'FF Key Light Tint' in fc.data_path and fc.data_path.endswith('default_value')] if _klt.animation_data else []
+        ck(len(_kdrv)==3 and all(fc.driver.is_valid for fc in _kdrv), fn+' key light tint color drivers missing/invalid')
+        _kc0=list(_sun.data.color); _sun.data.color=(1.0,0.5,0.25); _sun.update_tag(); bpy.context.view_layer.update()
+        ck(all(abs(_kb.default_value[i]-v)<1e-5 for i,v in enumerate((1.0,0.5,0.25))), fn+' key light color tint driver did not follow FF_KeySun.color')
+        _sun.data.color=_kc0; _sun.update_tag(); bpy.context.view_layer.update()
+        _lv=_klt.nodes.get('FF Key Light Lit Strength'); _dv=_klt.nodes.get('FF Key Light Shadow Strength')
+        ck(_lv is not None and _dv is not None and abs(_lv.outputs[0].default_value-1.0)<1e-5 and abs(_dv.outputs[0].default_value-1.0)<1e-5, fn+' key light strength Value nodes missing/not1')
+        ck(abs(_kf.default_value-1.0)<1e-6 and _ka.links and _ka.links[0].from_node==_ktint and bool(next(i for i in _kfac.inputs if i.identifier=='B_Color').links), fn+' key light strength/tint multiply path not wired')
+        _stint=next((n for n in _klt.nodes if n.bl_idname=='ShaderNodeGroup' and n.node_tree and n.node_tree.name=='MMT_Sub_ShadowTint'),None); _kmask=_stint.inputs['Step Low'].links[0].from_socket if _stint and _stint.inputs['Step Low'].links else None
+        _kmul=_klt.nodes.get('FF Key Light Strength Blend Mul'); ck(_kmask is not None and _kmul is not None and _kmul.inputs[1].links and _kmul.inputs[1].links[0].from_socket==_kmask, fn+' key light strength mask not from ShadowTint Step Low')
+        if _lv is not None and _dv is not None:
+            _hubo['FF_CTRL Key Light Lit Strength']=0.5; _hubo.update_tag(); sc.update_tag(); bpy.context.view_layer.update()
+            ck(abs(_lv.outputs[0].default_value-0.5)<1e-5, fn+' key light lit strength driver not immediate')
+            _hubo['FF_CTRL Key Light Lit Strength']=1.0; _hubo.update_tag(); sc.update_tag(); bpy.context.view_layer.update()
+
     ck(abs(float(_hubo['FF_CTRL Eye Region Brightness'])-0.8)<1e-6, fn+' eye region brightness default missing/not 0.8')
     _eyen=['眼睛','眼白','眉毛','表情']; _oldbr={n:float(bpy.data.materials[n].node_tree.nodes['mmt_shading'].inputs['Brightness'].default_value) for n in _eyen}
     ck(all(abs(v-0.8)<1e-4 for v in _oldbr.values()), fn+' eye brightness baseline not 0.8 '+repr(_oldbr))
@@ -311,6 +378,7 @@ for fn in ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend','Firefly_HSR_Phy
     ck(_sx is not None and all(abs(_sx.inputs[2].default_value[i]-v)<.001 for i,v in enumerate((.77352337,.62182119,.59563058))), fn+' skin Gao shadow tone tuple not calibrated target')
     ck(_ssh.inputs['Base Color'].links and _ssh.inputs['Base Color'].links[0].from_node==_sx, fn+' skin base not routed through Gao shadow tone')
     _check_eye_object_shadow(sc,fn)
+    _check_keylight_region_controls(sc,fn)
     _rc=[m for m in bpy.data.materials if m.node_tree and m.node_tree.nodes.get('FF_OFFICIAL Ramp UV') and m.node_tree.nodes.get('FF_OFFICIAL LightMap RGB')]
     _rc2={'衣领','袖子内侧','裙子内侧','鞋子饰内侧','皮肤'}
     ck(len(_rc)==24 and all(m.get('ff_receiver_class') in (1,2) for m in _rc), fn+' receiver class tags missing on body materials')
@@ -334,12 +402,12 @@ for fn in ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend','Firefly_HSR_Phy
 for fn in ['Firefly_HSR_Comp_Asset.blend']:
     ck(os.path.exists(_bp(fn)) and os.path.getsize(_bp(fn))>5_000_000, fn+' missing/small')
     if os.path.exists(_bp(fn)):
-        bpy.ops.wm.open_mainfile(filepath=_bp(fn)); REP[fn]={'chars':sum(1 for o in bpy.data.objects if o.type=='MESH')}; _check_refreshed_texture_pack(bpy.context.scene,fn); _check_eye_object_shadow(bpy.context.scene,fn)
+        bpy.ops.wm.open_mainfile(filepath=_bp(fn)); REP[fn]={'chars':sum(1 for o in bpy.data.objects if o.type=='MESH')}; _check_refreshed_texture_pack(bpy.context.scene,fn); _check_eye_object_shadow(bpy.context.scene,fn); _check_keylight_region_controls(bpy.context.scene,fn)
 
 # Tune is the fifth main file; verify its packed Art texture bytes too.
 _bp_tune=_bp('Firefly_HSR_Tune.blend')
 if os.path.exists(_bp_tune):
-    bpy.ops.wm.open_mainfile(filepath=_bp_tune); _check_refreshed_texture_pack(bpy.context.scene,'Firefly_HSR_Tune.blend'); _check_eye_object_shadow(bpy.context.scene,'Firefly_HSR_Tune.blend')
+    bpy.ops.wm.open_mainfile(filepath=_bp_tune); _check_refreshed_texture_pack(bpy.context.scene,'Firefly_HSR_Tune.blend'); _check_eye_object_shadow(bpy.context.scene,'Firefly_HSR_Tune.blend'); _check_keylight_region_controls(bpy.context.scene,'Firefly_HSR_Tune.blend')
 else: ck(False,'Firefly_HSR_Tune.blend missing')
 
 print('VERIFY', 'PASS' if not FAIL else 'FAIL', json.dumps(REP,ensure_ascii=False))

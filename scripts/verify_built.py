@@ -41,6 +41,12 @@ def _check_keylight_region_controls(sc,label):
     nt=bpy.data.materials['脸'].node_tree if bpy.data.materials.get('脸') else None
     ck(hub is not None and sun is not None and fg is not None and g is not None and nt is not None, label+' key-light region controls prerequisites missing')
     if hub is None or sun is None or fg is None or g is None or nt is None: return
+    bpy.context.view_layer.update()
+    _wl=sc.world['mmt_live_light'] if sc.world is not None and 'mmt_live_light' in sc.world else None
+    if _wl is None: ck(False,label+' mmt_live_light missing')
+    else:
+        _wv=[float(x) for x in _wl]; _z=sun.matrix_world.to_3x3().col[2]; _dot=sum(_wv[i]*float(_z[i]) for i in range(3)); _norm=sum(x*x for x in _wv)**0.5
+        ck(_norm>100.0 and _dot>0.999*_norm, label+' world mmt_live_light is not along FF_KeySun local +Z (surface-to-light)')
     props=('FF_CTRL Face Key Light Lit Strength','FF_CTRL Face Key Light Shadow Strength')
     for nm in props:
         ck(nm in hub.keys() and abs(float(hub[nm])-1.0)<1e-6, label+' face key-light strength missing/not1 '+nm)
@@ -133,7 +139,7 @@ for fn in ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend','Firefly_HSR_Phy
     ck(bcut==24, fn+' official body map material count !=24: %d'%bcut)
     ds=sc.world.animation_data.drivers if sc.world and sc.world.animation_data else []
     ck(len(ds)==3 and all(d.driver.is_valid for d in ds), fn+' world drivers count/valid')
-    ck(sc.get('ff_light_sign_fixed')=='to_light-2026-12-22', fn+' light sign fix flag missing')
+    ck(sc.get('ff_light_sign_fixed')=='to_light-localZ', fn+' light sign fix flag missing')
     ck('眼白' in (sc.get('mmt_see_mats') or []), fn+' eye white missing from MMT SeeThrough')
     ewm=bpy.data.materials.get('眼白'); ewa=[n.aov_name for n in ewm.node_tree.nodes if n.bl_idname=='ShaderNodeOutputAOV'] if ewm and ewm.use_nodes else []
     ck('MMT_EyeColour' in ewa and 'MMT_EyeMask' in ewa, fn+' eye white missing EyeColour/EyeMask AOV nodes')

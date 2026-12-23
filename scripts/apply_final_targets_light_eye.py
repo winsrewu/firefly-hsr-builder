@@ -27,13 +27,9 @@ for fn in FILES:
   te=hnt.nodes.new('ShaderNodeMixRGB'); te.blend_type='MIX'; te.name='FF_HAIR Shadow Tone Effective'; te.inputs['Color1'].default_value=(1,1,1,1); hnt.links.new(tr.outputs[0],te.inputs['Color2']); hnt.links.new(sm.outputs[0],te.inputs['Fac'])
   mul=hnt.nodes.new('ShaderNodeMixRGB'); mul.blend_type='MULTIPLY'; mul.name='FF_HAIR Base × ShadowTone'; mul.inputs['Fac'].default_value=1.0; hnt.links.new(src,mul.inputs['Color1']); hnt.links.new(te.outputs['Color'],mul.inputs['Color2'])
   hnt.links.remove(sh.inputs['Base Color'].links[0]); hnt.links.new(mul.outputs['Color'],sh.inputs['Base Color'])
- # eyes: Use Face SDF via same mmt_face_sdf texture
+ # Eye-area materials use their dedicated brightness control, not Face SDF toon shading.
  for nm in ['眼睛','眼白','眉毛','表情']:
-  ent=bpy.data.materials[nm].node_tree; esh=ent.nodes['mmt_shading']; esh.inputs['Use Face SDF'].default_value=1.0
-  if ent.nodes.get('FF_EYE Face SDF') is None:
-   tex=ent.nodes.new('ShaderNodeTexImage'); tex.name='FF_EYE Face SDF'; tex.image=bpy.data.images['FF_HSR_FaceMap_W168_SDF_RG']; tex.interpolation='Linear'
-   tc=ent.nodes.new('ShaderNodeTexCoord'); tc.name='FF_EYE Face SDF UV'
-   ent.links.new(tc.outputs['UV'],tex.inputs['Vector']); ent.links.new(tex.outputs['Color'],esh.inputs['Face SDF'])
+  bpy.data.materials[nm].node_tree.nodes['mmt_shading'].inputs['Use Face SDF'].default_value=0.0
  # main light intensity drivers
  fem=fnt.nodes['V23 Face Emission (SDF only)']; fi=next(i for i,s in enumerate(fem.inputs) if s.name=='Strength')
  add_driver(fnt,'nodes["V23 Face Emission (SDF only)"].inputs['+str(fi)+'].default_value','e / 2.7')

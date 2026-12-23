@@ -127,7 +127,7 @@ def build(model_args=None) -> None:
     run_blender('scripts/apply_gao_body_mainlight_shadow.py')
     run_blender('scripts/apply_skin_gao_shadow_state.py')
     run_blender('scripts/apply_body_light_energy_response.py')
-    run_blender('scripts/apply_eyelash_gn_shadow.py')
+    run_blender('scripts/apply_eye_object_shadow_off.py')
     run_blender('scripts/apply_class2_receiver_materials.py')
     run_blender('scripts/verify_comp_import.py')
     run_blender('scripts/apply_hair_fbx_swap.py')

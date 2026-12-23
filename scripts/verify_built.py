@@ -19,6 +19,24 @@ def _check_refreshed_texture_pack(sc,label):
     ck(bool(sc.get('ff_texture_refresh')), label+' missing texture refresh flag')
     ck(bool(sc.get('ff_model_sources_accepted')), label+' missing dual model-source acceptance flag')
 
+def _check_eye_object_shadow(sc,label):
+    ck(bpy.data.node_groups.get('FF_EYE_LashRayShadow') is None, label+' legacy GN eyelash shadow group exists')
+    ck(bpy.data.objects.get('FF_LashLightDirection') is None, label+' legacy lash light-direction helper exists')
+    ck(all(m.name!='FF_EyeLashRayShadow' for o in bpy.data.objects for m in o.modifiers), label+' legacy lash raycast modifier exists')
+    for _an in ('FF_LASH_CASTER','FF_EYE_RECEIVER','FF_LashRayShadow'):
+        ck(all(me2.attributes.get(_an) is None for me2 in bpy.data.meshes), label+' legacy lash attribute exists '+_an)
+    ck(not sc.get('ff_eyelash_gn_shadow'), label+' legacy ff_eyelash_gn_shadow flag remains')
+    for _en in ('眼睛','眼白','眉毛','表情'):
+        _m=bpy.data.materials.get(_en); _lnt=_m.node_tree if _m else None; _esh=_lnt.nodes.get('mmt_shading') if _lnt else None
+        ck(_lnt is not None and not any(n.name.startswith('FF_GN Lash Shadow') for n in _lnt.nodes), label+' legacy lash shadow nodes remain '+_en)
+        ck(_esh is not None and abs(_esh.inputs['Specular Strength'].default_value)<1e-6 and not _esh.inputs['Specular Strength'].is_linked, label+' eye material still reads EEVEE-shadowed specular '+_en)
+        ck(_esh is not None and bool(_esh.inputs['Base Color'].links) and _esh.inputs['Base Color'].links[0].from_node.name=='mmt_base_tex' and _esh.inputs['Base Color'].links[0].from_socket.name=='Color', label+' eye base color not direct from texture '+_en)
+        ck(bool(_m and _m.get('ff_object_shadow_exempt')), label+' eye object-shadow exemption tag missing '+_en)
+        ck(_esh is not None and abs(_esh.inputs['Use Face SDF'].default_value)<1e-6 and not _esh.inputs['Face SDF'].is_linked, label+' eye material still on Face SDF toon '+_en)
+        ck(_lnt is not None and _lnt.nodes.get('FF_EYE Face SDF') is None and _lnt.nodes.get('FF_EYE Face SDF UV') is None, label+' eye Face SDF texture nodes remain '+_en)
+    ck(bool(sc.get('ff_eye_shadow_exclusion')), label+' ff_eye_shadow_exclusion flag missing')
+    ck(bool(sc.get('ff_eye_face_sdf_disabled')), label+' ff_eye_face_sdf_disabled flag missing')
+
 for fn in ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend','Firefly_HSR_Physics.blend']:
     bpy.ops.wm.open_mainfile(filepath=_bp(fn))
     sc=bpy.context.scene; ob=bpy.data.objects.get('Firefly_Mesh'); me=ob.data if ob else None
@@ -250,8 +268,6 @@ for fn in ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend','Firefly_HSR_Phy
     ck(hnt.nodes.get('FF_HAIR Shadow Tone') is not None and all(abs(hnt.nodes['FF_HAIR Shadow Tone'].outputs[0].default_value[i]-v)<.001 for i,v in enumerate((.99883803,.87432456,.75446912))), fn+' hair Shadow Tone target missing')
     ck(hnt.nodes.get('FF_HAIR Shadow Mask') is not None and hnt.nodes.get('FF_HAIR Shadow Tone Effective') is not None and bool(hnt.nodes['FF_HAIR Shadow Tone Effective'].inputs['Fac'].links) and hnt.nodes['FF_HAIR Shadow Tone Effective'].inputs['Fac'].links[0].from_node.name=='FF_HAIR Shadow Mask', fn+' hair shadow tone mask gating missing')
     ck(hnt.nodes.get('FF_HAIR Base × ShadowTone') is not None and bool(hnt.nodes['FF_HAIR Base × ShadowTone'].outputs[0].links), fn+' hair shadow tone multiply missing')
-    for _en in ['眼睛','眼白','眉毛','表情']:
-        _ent=bpy.data.materials[_en].node_tree; _esh=_ent.nodes['mmt_shading']; ck(abs(_esh.inputs['Use Face SDF'].default_value-1.0)<1e-6 and bool(_esh.inputs['Face SDF'].links) and _esh.inputs['Face SDF'].links[0].from_node.name=='FF_EYE Face SDF', fn+' eye not on FaceSDF '+_en)
     _fem=nt.nodes['V23 Face Emission (SDF only)']; _sun=bpy.data.objects['FF_KeySun']
     _fd=[d for d in nt.animation_data.drivers if 'V23 Face Emission' in d.data_path] if nt.animation_data else []
     ck(len(_fd)==1 and _fd[0].driver.is_valid and 'e' in _fd[0].driver.variables, fn+' face main light driver missing')
@@ -294,28 +310,7 @@ for fn in ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend','Firefly_HSR_Phy
     ck(_sx is not None and bool(_sx.inputs[1].links) and _sx.inputs[1].links[0].from_node.name=='FF_OFFICIAL Ramp tint × base', fn+' skin Gao shadow mix not fed by skin base')
     ck(_sx is not None and all(abs(_sx.inputs[2].default_value[i]-v)<.001 for i,v in enumerate((.77352337,.62182119,.59563058))), fn+' skin Gao shadow tone tuple not calibrated target')
     ck(_ssh.inputs['Base Color'].links and _ssh.inputs['Base Color'].links[0].from_node==_sx, fn+' skin base not routed through Gao shadow tone')
-    _lgn=bpy.data.node_groups.get('FF_EYE_LashRayShadow')
-    ck(_lgn is not None and any(n.bl_idname=='GeometryNodeRaycast' for n in _lgn.nodes) and sum(1 for n in _lgn.nodes if n.bl_idname=='GeometryNodeBlurAttribute')==1, fn+' GN eyelash raycast/blur node group missing')
-    _lh=bpy.data.objects.get('FF_LashLightDirection')
-    ck(_lh is not None and _lh.animation_data is not None and len(_lh.animation_data.drivers)==3 and all(d.driver.is_valid for d in _lh.animation_data.drivers), fn+' lash light-direction helper/drivers missing')
-    _lm=ob.modifiers.get('FF_EyeLashRayShadow'); _lmn=[m.name for m in ob.modifiers]
-    ck(_lm is not None and _lm.node_group==_lgn, fn+' main mesh FF_EyeLashRayShadow modifier missing')
-    ck(_lm is not None and 'mmd_armature' in _lmn and 'mmt_outline' in _lmn and _lmn.index('FF_EyeLashRayShadow')==_lmn.index('mmd_armature')+1, fn+' GN lash modifier not between armature and outline')
-    for _an,_want in [('FF_LASH_CASTER',372),('FF_EYE_RECEIVER',492)]:
-        _attr=me.attributes.get(_an); _cnt=sum(1 for d in _attr.data if d.value) if _attr else -1
-        ck(_attr is not None and _cnt==_want, fn+' '+_an+' count wrong '+str(_cnt))
-    _leob=bpy.data.objects.get('FF_ET_EYE'); ck(_leob is not None and _leob.modifiers.get('FF_EyeLashRayShadow') is not None, fn+' FF_ET_EYE GN lash modifier missing')
-    ck(_leob is not None and _leob.data.attributes.get('FF_LASH_CASTER') is not None and _leob.data.attributes.get('FF_EYE_RECEIVER') is not None, fn+' FF_ET_EYE lash/receiver attrs missing')
-    _leblock=bpy.data.objects.get('FF_ET_BLOCK'); ck(_leblock is not None and _leblock.modifiers.get('FF_EyeLashRayShadow') is None, fn+' FF_ET_BLOCK should not carry GN lash modifier')
-    for _en in ['眼睛','眼白']:
-        _lnt=bpy.data.materials[_en].node_tree; _lat=_lnt.nodes.get('FF_GN Lash Shadow Attr'); _lmx=_lnt.nodes.get('FF_GN Lash Shadow Tint')
-        ck(_lat is not None and _lat.attribute_name=='FF_LashRayShadow' and _lmx is not None and _lmx.blend_type=='MULTIPLY', fn+' eye GN lash shadow node missing '+_en)
-        ck(_lmx is not None and bool(_lmx.inputs[0].links) and _lmx.inputs[0].links[0].from_node==_lat and bool(_lmx.inputs[1].links) and _lmx.inputs[1].links[0].from_node.name=='mmt_base_tex', fn+' eye GN lash shadow input links wrong '+_en)
-        ck(_lmx is not None and bool(_lnt.nodes['mmt_shading'].inputs['Base Color'].links) and _lnt.nodes['mmt_shading'].inputs['Base Color'].links[0].from_node==_lmx, fn+' eye Base Color not through GN lash tint '+_en)
-        ck(_lmx is not None and all(abs(_lmx.inputs[2].default_value[i]-v)<.001 for i,v in enumerate((.60,.585,.68))), fn+' eye GN lash tint tone not target '+_en)
-    bpy.context.view_layer.update(); _dg=bpy.context.evaluated_depsgraph_get(); _ev=ob.evaluated_get(_dg); _la=_ev.data.attributes.get('FF_LashRayShadow'); _lan=sum(1 for d in _la.data if d.value>.5) if _la else 0
-    ck(_la is not None and _lan>50, fn+' FF_LashRayShadow evaluated attr missing/too few hits '+str(_lan))
-    ck(bool(sc.get('ff_eyelash_gn_shadow')), fn+' ff_eyelash_gn_shadow flag missing')
+    _check_eye_object_shadow(sc,fn)
     _rc=[m for m in bpy.data.materials if m.node_tree and m.node_tree.nodes.get('FF_OFFICIAL Ramp UV') and m.node_tree.nodes.get('FF_OFFICIAL LightMap RGB')]
     _rc2={'衣领','袖子内侧','裙子内侧','鞋子饰内侧','皮肤'}
     ck(len(_rc)==24 and all(m.get('ff_receiver_class') in (1,2) for m in _rc), fn+' receiver class tags missing on body materials')
@@ -339,12 +334,12 @@ for fn in ['Firefly_HSR_Lookdev.blend','Firefly_HSR_Toon.blend','Firefly_HSR_Phy
 for fn in ['Firefly_HSR_Comp_Asset.blend']:
     ck(os.path.exists(_bp(fn)) and os.path.getsize(_bp(fn))>5_000_000, fn+' missing/small')
     if os.path.exists(_bp(fn)):
-        bpy.ops.wm.open_mainfile(filepath=_bp(fn)); REP[fn]={'chars':sum(1 for o in bpy.data.objects if o.type=='MESH')}; _caob=bpy.data.objects.get('Firefly_Mesh'); ck(_caob is not None and _caob.modifiers.get('FF_EyeLashRayShadow') is not None and bpy.data.node_groups.get('FF_EYE_LashRayShadow') is not None, fn+' Comp_Asset missing GN lash shadow'); _check_refreshed_texture_pack(bpy.context.scene,fn)
+        bpy.ops.wm.open_mainfile(filepath=_bp(fn)); REP[fn]={'chars':sum(1 for o in bpy.data.objects if o.type=='MESH')}; _check_refreshed_texture_pack(bpy.context.scene,fn); _check_eye_object_shadow(bpy.context.scene,fn)
 
 # Tune is the fifth main file; verify its packed Art texture bytes too.
 _bp_tune=_bp('Firefly_HSR_Tune.blend')
 if os.path.exists(_bp_tune):
-    bpy.ops.wm.open_mainfile(filepath=_bp_tune); _check_refreshed_texture_pack(bpy.context.scene,'Firefly_HSR_Tune.blend')
+    bpy.ops.wm.open_mainfile(filepath=_bp_tune); _check_refreshed_texture_pack(bpy.context.scene,'Firefly_HSR_Tune.blend'); _check_eye_object_shadow(bpy.context.scene,'Firefly_HSR_Tune.blend')
 else: ck(False,'Firefly_HSR_Tune.blend missing')
 
 print('VERIFY', 'PASS' if not FAIL else 'FAIL', json.dumps(REP,ensure_ascii=False))

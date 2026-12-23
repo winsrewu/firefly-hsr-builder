@@ -13,6 +13,14 @@ These rules apply to any coding agent or contributor working on this repository.
 - Do **not** commit, amend, rebase, reset/rewrite history, tag, or push unless the user explicitly asks for that action.
 - Do not add changelog or per-change narrative markdown files (no CHANGELOG.md, REFACTORING*.md, per-version notes). Do not mention removed experiments/dead files in README or code comments: docs describe current behaviour only. Record development notes in the private DEV workspace; when the user asks for a commit, summarise the whole change once in the commit message.
 
+## Conventional Commits and SemVer
+
+- Every commit message must follow Conventional Commits: `<type>[optional scope][!]: <description>` (for example `feat(face): ...` or `fix(rebuild): ...`). Put rationale in an optional body; use a `BREAKING CHANGE:` footer for incompatible changes.
+- Versioning follows Semantic Versioning (`MAJOR.MINOR.PATCH`). The single source of truth for the current version remains the `VERSION` file.
+- Any change to `VERSION` must be a dedicated, standalone bump-version commit (for example `chore: bump version to X.Y.Z`) with no feature or fix changes mixed in. Never fold the version bump into another commit.
+- Every bump-version commit must be tagged with an annotated tag matching the new version, for example `v0.0.33` (`git tag -a v0.0.33 -m "v0.0.33"`). The tag must point at that bump commit.
+- Creating, moving, or deleting tags still requires the user's explicit authorisation under Git authority.
+
 ## Workspace split
 
 - `Firefly_HSR/` is the clean, publishable git repository.

@@ -8,7 +8,7 @@ This is a reproducible Blender build pipeline for the Firefly HSR model package.
 
 Code-only build pipeline. The repository contains **no game assets**: no `.blend` outputs, textures, PMX/FBX/OBJ files, logs, renders, or backups.
 
-The generated blends are self-contained at runtime: the MMT node groups are embedded, no library links are used, and no add-on installation is needed to open or render them. The final guard disables the MMT toon toggles and renames the embedded main group/label so an unmodified, normally-installed MikuMikuToon cannot treat the saved nodes as its own; the vendored add-on additionally honours `ff_runtime_guard`.
+The generated blends are self-contained at runtime: the MMT node groups are embedded, no library links are used, and no add-on installation is needed to open or render them. The final guard disables the MMT toon toggles and renames the embedded main group/label so an unmodified, normally-installed MikuMikuToon cannot treat the saved nodes as its own.
 
 ## Build
 
